@@ -1,211 +1,336 @@
-# php-monorepo-splitter
+# PHP Monorepo Splitter
 
-Split a monorepo into **read-only subtree repos** using **parallel PHP workers**.
-Existing tools are mostly Node/Go—this one is pure PHP.
-
-![License](https://img.shields.io/badge/license-MIT-informational)
-![PHP](https://img.shields.io/badge/PHP-%5E8.1-blue)
-![Composer](https://img.shields.io/badge/Composer-ready-brightgreen)
-![CI Ready](https://img.shields.io/badge/CI-GitHub%20Actions-orange)
-![Parallel](https://img.shields.io/badge/parallel-ext--parallel%20%2F%20Process-success)
-
----
+A powerful PHP tool for splitting monorepos into separate repositories with full Git history preservation and automated package management.
 
 ## Features
 
-* ⚡ Parallel splitting of many packages at once (workers pool)
-* 🪄 Smart detection of package roots (path prefixes or composer.json `"name"`)
-* 🧽 Clean history per subtree (via `git filter-repo` or `git subtree`)
-* 🔐 Read-only mirrors with optional signed tags
-* 🚀 Incremental mode (split only since last known tag/commit)
-* 🧱 Cache for previously processed commits
-* 🧰 Zero Node/Go deps—PHP + Git only
+- 🚀 **Easy Configuration**: YAML-based configuration for simple setup
+- 📦 **Package Splitting**: Split monorepos into individual packages
+- 🔄 **Git History**: Preserve complete Git history for each split repository
+- 🏷️ **Tag Management**: Automated version tagging and release management
+- 🔧 **Composer Integration**: Automatic composer.json updates for split packages
+- 🎯 **Dependency Management**: Include shared dependencies in split packages
+- 🚫 **Exclusion Support**: Exclude specific files and directories
+- 📊 **Validation**: Comprehensive configuration and structure validation
+- 🧪 **Testing**: Full test suite with unit and integration tests
+- 📝 **Logging**: Detailed logging for debugging and monitoring
 
-## Why
+## Installation
 
-If you keep many packages in a single repo but publish each as a standalone read-only repo, you need repeatable, fast splits. This tool runs entirely in PHP and scales using multiple workers.
+### Requirements
 
-## Requirements
+- PHP 8.1 or higher
+- Git
+- Composer
 
-* PHP **8.1+**
-* Git **2.30+**
-* One of:
-
-  * [`git filter-repo`](https://github.com/newren/git-filter-repo) (recommended)
-  * `git subtree` (fallback)
-* Optional for maximum throughput: [ext-parallel](https://www.php.net/parallel)
-  *(Falls back to Symfony Process–based multi-proc if not present.)*
-
-## Install
+### Install via Composer
 
 ```bash
-composer require --dev makalin/php-monorepo-splitter
-# or global
-composer global require makalin/php-monorepo-splitter
+composer create-project php-monorepo-splitter/splitter my-splitter
+cd my-splitter
+composer install
+```
+
+### Global Installation
+
+```bash
+composer global require php-monorepo-splitter/splitter
 ```
 
 ## Quick Start
 
+1. **Initialize Configuration**
+   ```bash
+   ./bin/monorepo-splitter config --init
+   ```
+
+2. **Configure Your Repositories**
+   Edit `monorepo-splitter.yaml`:
+   ```yaml
+   global:
+     source_path: "."
+     output_path: "./splits"
+     preserve_history: true
+     include_gitignore: true
+     backup_original: false
+
+   repositories:
+     my-package:
+       name: "my-org/my-package"
+       description: "My awesome package"
+       remote_url: "https://github.com/my-org/my-package.git"
+       paths:
+         - "packages/my-package"
+         - "packages/my-package-common"
+       dependencies:
+         - "packages/shared-utils"
+       exclude:
+         - "packages/other-package"
+         - "docs"
+       branch: "main"
+       tag_prefix: "my-package-"
+   ```
+
+3. **Validate Configuration**
+   ```bash
+   ./bin/monorepo-splitter validate
+   ```
+
+4. **Split Repositories**
+   ```bash
+   # Split all repositories
+   ./bin/monorepo-splitter split
+
+   # Split specific repository
+   ./bin/monorepo-splitter split my-package
+   ```
+
+5. **Push to Remotes**
+   ```bash
+   ./bin/monorepo-splitter push
+   ```
+
+## Configuration
+
+### Global Settings
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| `source_path` | Path to the monorepo source | `.` |
+| `output_path` | Directory for split repositories | `./splits` |
+| `preserve_history` | Preserve Git history | `true` |
+| `include_gitignore` | Include .gitignore files | `true` |
+| `backup_original` | Create backup of original | `false` |
+
+### Repository Configuration
+
+| Setting | Description | Required |
+|---------|-------------|----------|
+| `name` | Composer package name | Yes |
+| `description` | Package description | No |
+| `remote_url` | Git remote URL | No |
+| `paths` | Array of paths to include | Yes |
+| `dependencies` | Array of dependency paths | No |
+| `exclude` | Array of paths to exclude | No |
+| `branch` | Target branch name | No (default: main) |
+| `tag_prefix` | Prefix for version tags | No |
+| `keywords` | Composer keywords | No |
+
+## Commands
+
+### Split Command
+
+Split repositories from the monorepo.
+
 ```bash
-# from the monorepo root
-php vendor/bin/monorepo-split --config split.yaml --since v1.4.0 --workers 6
+# Split all repositories
+./bin/monorepo-splitter split
+
+# Split specific repository
+./bin/monorepo-splitter split my-package
+
+# Dry run (show what would be done)
+./bin/monorepo-splitter split --dry-run
+
+# Verbose output
+./bin/monorepo-splitter split --verbose
+
+# Custom config file
+./bin/monorepo-splitter split --config=my-config.yaml
 ```
 
-### Minimal `split.yaml`
+### Push Command
 
-```yaml
-# Which engine to use: filter-repo | subtree
-engine: filter-repo
+Push split repositories to their remotes.
 
-# Default branch to split from
-sourceBranch: main
+```bash
+# Push all repositories
+./bin/monorepo-splitter push
 
-# Parallelism (overridden by --workers)
-workers: 4
-
-# Where to push read-only mirrors
-remotes:
-  github: "git@github.com:makalin/{package}.git"
-
-# Packages to split
-packages:
-  - name: utils/stringy
-    path: packages/stringy
-    target: github
-    defaultBranch: main
-    tagPrefix: stringy-
-
-  - name: http/client
-    path: packages/http-client
-    target: github
-    defaultBranch: main
+# Push specific repository
+./bin/monorepo-splitter push my-package
 ```
 
-## CLI
+### Tag Command
 
-```
-Usage:
-  monorepo-split [options]
+Create and push version tags.
 
-Options:
-  --config=FILE            Path to YAML/JSON config
-  --package=NAME           Only split specific package (repeatable)
-  --since=REF              Only commits after REF (tag/sha)
-  --until=REF              Upper bound commit (default: HEAD)
-  --workers=N              Parallel workers (default from config)
-  --engine=ENGINE          filter-repo | subtree (overrides config)
-  --dry-run                Plan only; no pushes
-  --no-tags                Do not create/push tags
-  --cache-dir=DIR          Cache of computed commit maps
-  --push-remote=KEY        Which remote alias to push to (e.g. github)
-  -v|vv|vvv                Verbosity
+```bash
+# Create and push tag
+./bin/monorepo-splitter tag my-package 1.0.0
 ```
 
-## How It Works
+### Config Command
 
-1. Resolve package roots (paths) and compute commit inclusion.
-2. For each package, spawn a worker that:
+Manage configuration files.
 
-   * Creates a temporary clone (shallow if possible).
-   * Rewrites history to only include files under `path`.
-   * Renames tags with `tagPrefix` (optional).
-   * Pushes to the read-only remote’s `defaultBranch` and tags.
-3. Aggregate results, print a summary table.
+```bash
+# Show current configuration
+./bin/monorepo-splitter config --show
+
+# Initialize default configuration
+./bin/monorepo-splitter config --init
+```
+
+### Validate Command
+
+Validate configuration and repository structure.
+
+```bash
+# Validate everything
+./bin/monorepo-splitter validate
+
+# Verbose validation
+./bin/monorepo-splitter validate --verbose
+```
 
 ## Examples
 
-### Split one package
+### Basic Monorepo Structure
 
-```bash
-php vendor/bin/monorepo-split --config split.yaml --package utils/stringy
+```
+my-monorepo/
+├── packages/
+│   ├── package-a/
+│   │   ├── src/
+│   │   ├── composer.json
+│   │   └── README.md
+│   ├── package-b/
+│   │   ├── src/
+│   │   ├── composer.json
+│   │   └── README.md
+│   └── shared/
+│       ├── src/
+│       └── composer.json
+├── docs/
+├── tests/
+└── composer.json
 ```
 
-### Subtree fallback
-
-```bash
-php vendor/bin/monorepo-split --engine subtree --workers 2
-```
-
-### CI (GitHub Actions)
+### Configuration Example
 
 ```yaml
-name: Split
-on:
-  push:
-    branches: [ main ]
-jobs:
-  split:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: parallel
-      - run: composer install --no-interaction --no-progress
-      - run: php vendor/bin/monorepo-split --config split.yaml --workers 6 --since ${{ github.event.before }}
-        env:
-          GIT_SSH_COMMAND: 'ssh -o StrictHostKeyChecking=no'
+global:
+  source_path: "."
+  output_path: "./splits"
+  preserve_history: true
+  include_gitignore: true
+  backup_original: false
+
+repositories:
+  package-a:
+    name: "my-org/package-a"
+    description: "Package A description"
+    remote_url: "https://github.com/my-org/package-a.git"
+    paths:
+      - "packages/package-a"
+    dependencies:
+      - "packages/shared"
+    exclude:
+      - "packages/package-a/tests"
+    branch: "main"
+    tag_prefix: "package-a-"
+    keywords: ["php", "library", "package-a"]
+
+  package-b:
+    name: "my-org/package-b"
+    description: "Package B description"
+    remote_url: "https://github.com/my-org/package-b.git"
+    paths:
+      - "packages/package-b"
+    dependencies:
+      - "packages/shared"
+    branch: "main"
+    tag_prefix: "package-b-"
 ```
 
-## Incremental Splits
+## Development
 
-* Use `--since <tag|sha>` to limit processing to new commits.
-* The tool persists a per-package last processed ref in `--cache-dir` (or `.monorepo-split/`) so subsequent runs are fast.
+### Running Tests
 
-## Tag Strategy
+```bash
+# Run all tests
+composer test
 
-* By default, tags that touch a package are **recreated** in the mirror repo.
-* Add `tagPrefix` to avoid collisions across packages.
-* Disable with `--no-tags`.
+# Run with coverage
+composer test-coverage
 
-## Engine Notes
+# Run specific test suite
+./vendor/bin/phpunit tests/Unit
+./vendor/bin/phpunit tests/Integration
+```
 
-* **filter-repo**: fast, clean, preserves authorship; requires Python but not Node/Go.
-* **subtree**: built into Git; slower on large histories; good fallback.
+### Code Quality
 
-## Read-Only Mirrors
+```bash
+# Check code style
+composer cs-check
 
-Make target repos protected:
+# Fix code style
+composer cs-fix
 
-* Disable direct pushes except CI key.
-* Mark as “mirror / do not PR”.
-* Link back to the monorepo in the README.
+# Run static analysis
+composer stan
 
-## Performance Tips
+# Run all quality checks
+composer quality
+```
 
-* Install `ext-parallel` for true parallel threads.
-* Use SSD runners and increase `--workers` to available CPU cores.
-* Prefer `filter-repo` for large histories.
+### Project Structure
 
-## Limitations
+```
+src/
+├── Config/           # Configuration management
+├── Console/          # CLI commands
+│   └── Commands/
+├── FileOperations/   # File system operations
+├── Git/             # Git operations
+└── Splitter/        # Core splitting logic
 
-* Binary large files can bloat mirrors—consider Git LFS.
-* Renames across directories may need `filter-repo` `--path-rename` rules.
-* Very old Git versions may behave differently with tags.
+tests/
+├── Unit/            # Unit tests
+└── Integration/     # Integration tests
 
-## Troubleshooting
+bin/
+└── monorepo-splitter  # Main executable
 
-* *“filter-repo not found”*: install it and ensure it’s on `PATH`.
-* *Tags missing*: remove `--no-tags` or verify tag reachability for the package path.
-* *Slow runs*: raise `--workers`, ensure full clone only when necessary.
-
-## Roadmap
-
-* Auto-detect packages from `composer.json` workspaces
-* Native Windows support optimizations
-* Progress UI + HTML report
-* Dry-run diff visualization
+config/
+└── monorepo-splitter.yaml  # Default configuration
+```
 
 ## Contributing
 
-PRs welcome. Please include:
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
 
-* Repro case (repo + sample `split.yaml`)
-* Before/after commit counts
-* Engine used and PHP version
+### Development Setup
+
+```bash
+git clone https://github.com/your-username/php-monorepo-splitter.git
+cd php-monorepo-splitter
+composer install
+composer quality  # Run all quality checks
+```
 
 ## License
 
-MIT © Mehmet T. AKALIN / DV
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Support
+
+- 📖 [Documentation](https://github.com/php-monorepo-splitter/splitter/wiki)
+- 🐛 [Issue Tracker](https://github.com/php-monorepo-splitter/splitter/issues)
+- 💬 [Discussions](https://github.com/php-monorepo-splitter/splitter/discussions)
+
+## Changelog
+
+### 1.0.0
+- Initial release
+- Basic monorepo splitting functionality
+- Git history preservation
+- Composer integration
+- CLI interface
+- Comprehensive test suite

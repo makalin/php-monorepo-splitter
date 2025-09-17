@@ -1,0 +1,68 @@
+# Composer
+/vendor/
+composer.lock
+composer.phar
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# PHP
+*.log
+*.cache
+.phpunit.result.cache
+phpunit.xml
+.php_cs.cache
+.php-cs-fixer.cache
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Build artifacts
+build/
+dist/
+*.phar
+
+# Test coverage
+coverage/
+clover.xml
+coverage.xml
+phpunit-coverage.xml
+
+# Backup files
+*.bak
+*.backup
+*.orig
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Node.js (if using any JS tools)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Splitter specific
+/splits/
+/output/
+*.split

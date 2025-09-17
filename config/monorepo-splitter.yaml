@@ -1,0 +1,23 @@
+global:
+  source_path: "."
+  output_path: "./splits"
+  preserve_history: true
+  include_gitignore: true
+  backup_original: false
+
+repositories:
+  # Example repository configuration
+  # my-package:
+  #   name: "my-package"
+  #   description: "Description of my package"
+  #   remote_url: "https://github.com/username/my-package.git"
+  #   paths:
+  #     - "packages/my-package"
+  #     - "packages/my-package-common"
+  #   dependencies:
+  #     - "packages/shared-utils"
+  #   exclude:
+  #     - "packages/other-package"
+  #     - "docs"
+  #   branch: "main"
+  #   tag_prefix: "my-package-"
